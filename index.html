@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#16a34a" />
+  <title>Meu Acervo Offline</title>
+  <link id="appIcon" rel="icon" type="image/png" />
+  <link id="appleIcon" rel="apple-touch-icon" />
+  <script>
+    (function () {
+      const c = document.createElement('canvas');
+      c.width = 192;
+      c.height = 192;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 192, 192);
+      g.addColorStop(0, '#16a34a');
+      g.addColorStop(1, '#2563eb');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, 192, 192, 44);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(74, 54);
+      ctx.lineTo(138, 96);
+      ctx.lineTo(74, 138);
+      ctx.closePath();
+      ctx.fill();
+      const png = c.toDataURL('image/png');
+      document.getElementById('appIcon').href = png;
+      document.getElementById('appleIcon').href = png;
+
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        const swCode = `
+          const CACHE_NAME = 'acervo-offline-shell-v1';
+          const PAGE_URL = ${JSON.stringify(location.href)};
+
+          self.addEventListener('install', (event) => {
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.add(PAGE_URL))
+            );
+            self.skipWaiting();
+          });
+
+          self.addEventListener('activate', (event) => {
+            event.waitUntil(
+              caches.keys().then((keys) =>
+                Promise.all(
+                  keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+                )
+              )
+            );
+            self.clients.claim();
+          });
+
+          self.addEventListener('fetch', (event) => {
+            if (event.request.mode === 'navigate') {
+              event.respondWith(
+                fetch(event.request)
+                  .then((res) => {
+                    const clone = res.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(PAGE_URL, clone));
+                    return res;
+                  })
+                  .catch(() =>
+                    caches.match(event.request).then((cached) => cached || caches.match(PAGE_URL))
+                  )
+              );
+            }
+          });
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+        navigator.serviceWorker.register(swUrl, { scope: './' }).catch(() => {});
+      }
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #121212;
+      color: #ffffff;
+      padding: 16px;
+    }
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+    .brand-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, #16a34a 0%, #2563eb 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(22, 163, 74, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .brand-icon svg {
+      width: 24px;
+      height: 24px;
+      fill: #ffffff;
+    }
+    .brand-text h1 {
+      font-size: 21px;
+      margin: 0;
+      line-height: 1.2;
+    }
+    .brand-text span {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input[type="text"] {
+      flex: 1;
+      background: #1e1e1e;
+      color: #fff;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      padding: 10px 14px;
+      font-size: 14px;
+    }
+    .btn-blue { background: #2563eb; }
+    .btn-green {
+      background: #16a34a;
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .btn-gray { background: #4b5563; }
+    .btn-red { background: #dc2626; padding: 6px 10px; font-size: 12px; }
+    .btn-move { background: #2563eb; padding: 6px 10px; font-size: 12px; }
+    .categories {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+    .chip {
+      background: #1e1e1e;
+      color: #ccc;
+      border: 1px solid #333;
+      border-radius: 20px;
+      padding: 8px 14px;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+    .chip.active {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #fff;
+    }
+    .player-box {
+      background: #1c1c24;
+      border: 1px solid #313142;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+    .player-title {
+      font-size: 15px;
+      font-weight: bold;
+      margin-bottom: 4px;
+      word-break: break-word;
+    }
+    .player-sub {
+      font-size: 12px;
+      color: #a1a1aa;
+      margin-bottom: 10px;
+    }
+    audio, video {
+      width: 100%;
+      border-radius: 8px;
+      background: #000;
+      margin-bottom: 10px;
+    }
+    video {
+      max-height: 240px;
+    }
+    .nav-row {
+      display: flex;
+      gap: 10px;
+    }
+    .nav-row button {
+      flex: 1;
+      background: #2b2b38;
+      border: 1px solid #3f3f52;
+      padding: 9px;
+      font-size: 13px;
+    }
+    .media-card {
+      background: #1e1e1e;
+      border: 1px solid #2b2b2b;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .media-info {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+    .media-title {
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .media-meta {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 4px;
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .empty {
+      text-align: center;
+      color: #888;
+      margin-top: 24px;
+      font-size: 14px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 420px;
+      background: #1e1e24;
+      border: 1px solid #333;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .modal-title {
+      font-size: 17px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    .modal-sub {
+      font-size: 13px;
+      color: #a1a1aa;
+      margin-bottom: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .modal-option {
+      width: 100%;
+      text-align: left;
+      background: #2a2a32;
+      margin-bottom: 8px;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: normal;
+    }
+    .modal-option.current {
+      border: 1px solid #16a34a;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="brand-header">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M8 5.5v13l10-6.5-10-6.5z" />
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>Meu Acervo Offline</h1>
+        <span>Músicas e vídeos salvos no aparelho</span>
+      </div>
+    </div>
+
+    <div class="row">
+      <input id="newCategoryInput" type="text" placeholder="Nova categoria (ex: Clipes, Pagode)" />
+      <button class="btn-blue" onclick="addCategory()">+ Criar</button>
+    </div>
+
+    <div id="categoriesBar" class="categories"></div>
+
+    <input id="fileInput" type="file" accept="audio/*,video/*" multiple style="display:none;" onchange="handleFilesSelected(event)" />
+    <button class="btn-green" onclick="document.getElementById('fileInput').click()">
+      + Adicionar Música ou Vídeo do Aparelho
+    </button>
+
+    <div id="playerBox" class="player-box" style="display:none;">
+      <div id="playerTitle" class="player-title"></div>
+      <div id="playerSub" class="player-sub"></div>
+      <audio id="audioPlayer" controls style="display:none;"></audio>
+      <video id="videoPlayer" controls playsinline style="display:none;"></video>
+      <div id="navControls" class="nav-row" style="display:none;">
+        <button onclick="playPrev()">⏮ Anterior</button>
+        <button onclick="playNext()">Próxima ⏭</button>
+      </div>
+    </div>
+
+    <div id="mediaList"></div>
+  </div>
+
+  <div id="moveModal" class="modal-backdrop" onclick="closeMoveModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-title">Mover para qual categoria?</div>
+      <div id="moveModalSub" class="modal-sub"></div>
+      <div id="moveOptions"></div>
+      <button class="btn-gray" style="width:100%; margin-top:6px;" onclick="closeMoveModal()">Cancelar</button>
+    </div>
+  </div>
+
+  <script>
+    const CAT_STORAGE_KEY = 'acervo_offline_categories_v1';
+    const DB_NAME = 'AcervoOfflineDB';
+    const STORE_NAME = 'media_files';
+
+    const DEFAULT_CATEGORIES = [
+      { id: 'all', name: 'Todas' },
+      { id: 'musicas', name: 'Músicas' },
+      { id: 'videos', name: 'Vídeos' },
+    ];
+
+    let categories = loadCategories();
+    let selectedCategory = 'all';
+    let mediaItems = [];
+    let activeItem = null;
+    let currentObjectUrl = null;
+    let movingItemId = null;
+
+    function loadCategories() {
+      try {
+        const raw = localStorage.getItem(CAT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return [...DEFAULT_CATEGORIES];
+    }
+
+    function saveCategories() {
+      localStorage.setItem(CAT_STORAGE_KEY, JSON.stringify(categories));
+    }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function loadAllMediaFromDB() {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const list = req.result || [];
+          list.sort((a, b) => Number(b.id) - Number(a.id));
+          resolve(list);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function putMediaInDB(record) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.put(record);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deleteMediaFromDB(id) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function addCategory() {
+      const input = document.getElementById('newCategoryInput');
+      const name = input.value.trim();
+      if (!name) return;
+
+      const id = `${name.toLowerCase().replace(/\s+/g, '_')}_${Date.now()}`;
+      categories.push({ id, name });
+      selectedCategory = id;
+      input.value = '';
+      saveCategories();
+      render();
+    }
+
+    function getCategoryName(categoryId) {
+      return categories.find((c) => c.id === categoryId)?.name || 'Sem categoria';
+    }
+
+    function getFilteredItems() {
+      if (selectedCategory === 'all') return mediaItems;
+      return mediaItems.filter((item) => item.categoryId === selectedCategory);
+    }
+
+    async function handleFilesSelected(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      for (const file of files) {
+        const isVideo = file.type.startsWith('video') || /\.(mp4|webm|mkv|mov)$/i.test(file.name);
+        const mediaType = isVideo ? 'video' : 'audio';
+        const targetCategory =
+          selectedCategory === 'all'
+            ? mediaType === 'video'
+              ? 'videos'
+              : 'musicas'
+            : selectedCategory;
+
+        const record = {
+          id: String(Date.now() + Math.floor(Math.random() * 1000)),
+          title: file.name,
+          type: mediaType,
+          categoryId: targetCategory,
+          blob: file,
+        };
+
+        await putMediaInDB(record);
+        mediaItems.unshift(record);
+      }
+
+      event.target.value = '';
+      render();
+    }
+
+    function revokeCurrentUrl() {
+      if (currentObjectUrl) {
+        URL.revokeObjectURL(currentObjectUrl);
+        currentObjectUrl = null;
+      }
+    }
+
+    async function playItem(item) {
+      if (!item || !item.blob) return;
+
+      const audioEl = document.getElementById('audioPlayer');
+      const videoEl = document.getElementById('videoPlayer');
+
+      audioEl.pause();
+      videoEl.pause();
+      revokeCurrentUrl();
+
+      activeItem = item;
+      currentObjectUrl = URL.createObjectURL(item.blob);
+
+      document.getElementById('playerBox').style.display = 'block';
+      document.getElementById('playerTitle').textContent = `Reproduzindo: ${item.title}`;
+      document.getElementById('playerSub').textContent =
+        `Tipo: ${item.type === 'video' ? 'Vídeo' : 'Música'} • ${getCategoryName(item.categoryId)}`;
+
+      if (item.type === 'video') {
+        audioEl.style.display = 'none';
+        audioEl.removeAttribute('src');
+        videoEl.style.display = 'block';
+        videoEl.src = currentObjectUrl;
+        videoEl.play().catch(() => {});
+      } else {
+        videoEl.style.display = 'none';
+        videoEl.removeAttribute('src');
+        audioEl.style.display = 'block';
+        audioEl.src = currentObjectUrl;
+        audioEl.onended = () => {
+          playNext();
+        };
+        audioEl.play().catch(() => {});
+      }
+
+      const list = getFilteredItems();
+      document.getElementById('navControls').style.display = list.length > 1 ? 'flex' : 'none';
+    }
+
+    function playPrev() {
+      const list = getFilteredItems();
+      if (!activeItem || list.length === 0) return;
+      const idx = list.findIndex((m) => m.id === activeItem.id);
+      const prevIdx = idx <= 0 ? list.length - 1 : idx - 1;
+      playItem(list[prevIdx]);
+    }
+
+    function playNext() {
+      const list = getFilteredItems();
+      if (!activeItem || list.length === 0) return;
+      const idx = list.findIndex((m) => m.id === activeItem.id);
+      const nextIdx = idx === -1 || idx >= list.length - 1 ? 0 : idx + 1;
+      playItem(list[nextIdx]);
+    }
+
+    async function deleteItem(id) {
+      const item = mediaItems.find((m) => m.id === id);
+      if (!item) return;
+
+      const ok = confirm(`Deseja remover "${item.title}" do acervo offline?`);
+      if (!ok) return;
+
+      if (activeItem?.id === id) {
+        const audioEl = document.getElementById('audioPlayer');
+        const videoEl = document.getElementById('videoPlayer');
+        audioEl.pause();
+        videoEl.pause();
+        revokeCurrentUrl();
+        activeItem = null;
+        document.getElementById('playerBox').style.display = 'none';
+      }
+
+      await deleteMediaFromDB(id);
+      mediaItems = mediaItems.filter((m) => m.id !== id);
+      render();
+    }
+
+    function openMoveModal(id) {
+      const item = mediaItems.find((m) => m.id === id);
+      if (!item) return;
+
+      movingItemId = id;
+      document.getElementById('moveModalSub').textContent = item.title;
+
+      const optionsContainer = document.getElementById('moveOptions');
+      optionsContainer.innerHTML = '';
+
+      categories
+        .filter((c) => c.id !== 'all')
+        .forEach((cat) => {
+          const btn = document.createElement('button');
+          const isCurrent = item.categoryId === cat.id;
+          btn.className = `modal-option ${isCurrent ? 'current' : ''}`;
+          btn.textContent = `${cat.name} ${isCurrent ? '(Atual)' : ''}`;
+          btn.onclick = () => moveItemToCategory(cat.id);
+          optionsContainer.appendChild(btn);
+        });
+
+      document.getElementById('moveModal').classList.add('open');
+    }
+
+    function closeMoveModal() {
+      movingItemId = null;
+      document.getElementById('moveModal').classList.remove('open');
+    }
+
+    async function moveItemToCategory(newCategoryId) {
+      if (!movingItemId) return;
+      const item = mediaItems.find((m) => m.id === movingItemId);
+      if (!item) return;
+
+      item.categoryId = newCategoryId;
+      await putMediaInDB(item);
+
+      if (activeItem?.id === item.id) {
+        activeItem.categoryId = newCategoryId;
+        document.getElementById('playerSub').textContent =
+          `Tipo: ${item.type === 'video' ? 'Vídeo' : 'Música'} • ${getCategoryName(newCategoryId)}`;
+      }
+
+      closeMoveModal();
+      render();
+    }
+
+    function renderCategories() {
+      const bar = document.getElementById('categoriesBar');
+      bar.innerHTML = '';
+
+      categories.forEach((cat) => {
+        const btn = document.createElement('button');
+        btn.className = `chip ${cat.id === selectedCategory ? 'active' : ''}`;
+        btn.textContent = cat.name;
+        btn.onclick = () => {
+          selectedCategory = cat.id;
+          render();
+        };
+        bar.appendChild(btn);
+      });
+    }
+
+    function renderMediaList() {
+      const container = document.getElementById('mediaList');
+      const items = getFilteredItems();
+
+      if (!items.length) {
+        container.innerHTML =
+          '<div class="empty">Nenhum arquivo nesta categoria ainda. Toque em "+ Adicionar Música ou Vídeo do Aparelho".</div>';
+        return;
+      }
+
+      container.innerHTML = '';
+      items.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'media-card';
+
+        const info = document.createElement('div');
+        info.className = 'media-info';
+        info.onclick = () => playItem(item);
+
+        const title = document.createElement('div');
+        title.className = 'media-title';
+        title.textContent = `${item.type === 'video' ? '🎬 ' : '🎵 '}${item.title}`;
+
+        const meta = document.createElement('div');
+        meta.className = 'media-meta';
+        meta.textContent = `${getCategoryName(item.categoryId)} • ${item.type === 'video' ? 'Vídeo' : 'Áudio'}`;
+
+        info.appendChild(title);
+        info.appendChild(meta);
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const moveBtn = document.createElement('button');
+        moveBtn.className = 'btn-move';
+        moveBtn.textContent = 'Mover';
+        moveBtn.onclick = () => openMoveModal(item.id);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'btn-red';
+        delBtn.textContent = 'Excluir';
+        delBtn.onclick = () => deleteItem(item.id);
+
+        actions.appendChild(moveBtn);
+        actions.appendChild(delBtn);
+
+        card.appendChild(info);
+        card.appendChild(actions);
+        container.appendChild(card);
+      });
+    }
+
+    function render() {
+      renderCategories();
+      renderMediaList();
+    }
+
+    (async function init() {
+      try {
+        mediaItems = await loadAllMediaFromDB();
+      } catch (e) {
+        mediaItems = [];
+      }
+      render();
+    })();
+  </script>
+</body>
+</html>
